@@ -1,0 +1,30 @@
+left top corner = (0, 2)
+top edge = (1, 2)
+right top conrer = (2, 2)
+right edge = (2, 3)
+left edge = (0, 3)
+clean = (1, 3)
+
+
+dirty tiles (matches colors) = [(5,0), (6, 0), (5, 1), (6, 1)]
+dirty top edge = (5, 2)
+dirty left edge = (5, 3)
+dirty right edge = (6, 3)
+
+
+left edge = (0, 1)
+flat left top corner = (0,0)
+flat top edge = (1, 0)
+top right corner = (2,0)
+right edge = (2, 1)
+
+
+Sand1 = (7, 0)
+sand2 = (7, 1)
+sand3 = (7, 2)
+
+
+wood = (6, 8)
+broken sigh = (7, 8)
+
+
