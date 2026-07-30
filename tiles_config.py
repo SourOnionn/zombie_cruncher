@@ -15,7 +15,8 @@ GROUND_FLAT = {
     "right": (2, 1),
 }
 
-DIRTY_FILL = [(5, 0), (6, 0), (5, 1), (6, 1)]
+DIRTY_FILL = [(5, 0), (6, 0), (6, 1)]
+DIRTY_MESS = [(5, 1)]
 DIRTY_EDGES = {
     "top": (5, 2),
     "left": (5, 3),

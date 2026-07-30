@@ -1,9 +1,12 @@
 import pygame
 import sys
+import random
 
-from settings import SCREEN_WIDTH, SCREEN_HEIGHT, FPS, BLACK, TILE_SIZE, TILESHEETS_DIR
-from tiles_config import GROUND_CLEAN, GROUND_FLAT, DIRTY_FILL, SAND_FILL, PROPS
-from tilemap import TileMap
+from settings import SCREEN_WIDTH, SCREEN_HEIGHT, FPS, BLACK, TILE_SIZE, TILESHEETS_DIR, WORLD_COLS, WORLD_ROWS, WORLD_WIDTH, WORLD_HEIGHT
+from tiles_config import GROUND_CLEAN, GROUND_FLAT, DIRTY_FILL, SAND_FILL, PROPS, DIRTY_MESS
+from map import TileMap, ObjectMap
+from player import Player
+from camera import Camera
 
 class Game:
     def __init__(self):
@@ -16,10 +19,13 @@ class Game:
         self.running = True
 
         self.tilemap = self._create_test_map()
+        self.objectmap = self._create_test_object_map()
+        self.player = Player(WORLD_WIDTH // 2, WORLD_HEIGHT // 2)
+        self.camera = Camera()
 
     def _create_test_map(self):
-        cols = SCREEN_WIDTH // TILE_SIZE
-        rows = SCREEN_HEIGHT // TILE_SIZE + 1
+        cols = WORLD_COLS
+        rows = WORLD_ROWS
 
         map_data = [[None for _ in range(cols)] for _ in range(rows)]
 
@@ -27,24 +33,46 @@ class Game:
         tilemap = TileMap(tileset_path, map_data)
 
         tilemap.fill_area(0, 0, cols, rows, DIRTY_FILL)
+        tilemap.mess_generation(DIRTY_FILL, DIRTY_MESS, 0.05)
 
-        tilemap.fill_area(2, 2, 6, 5, SAND_FILL)
+        for _ in range(random.randint(5, 20)):
 
-        tilemap.stamp_patch(top=8, left= 10, width=10, height=6, patch_set=GROUND_CLEAN)
+            tilemap.random_walk(random.randint(0, WORLD_COLS - 1), random.randint(0, WORLD_ROWS - 1),
+                                random.randint(3, 500),
+                                SAND_FILL)
 
-        tilemap.place_prop(row=9, col=12, tile_id=PROPS["wood"])
-        tilemap.place_prop(row=9, col=15, tile_id=PROPS["broken_sign"])
+        tilemap.random_walk(20, 20, 50, [GROUND_CLEAN["center"]])
+        tilemap.apply_edges(GROUND_CLEAN["center"], GROUND_CLEAN)
 
         return tilemap
+
+    def _create_test_object_map(self):
+        cols = WORLD_COLS
+        rows = WORLD_ROWS
+
+        object_data = [[None for _ in range(cols)] for _ in range(rows)]
+
+        objectset_path = f"{TILESHEETS_DIR}/Wasteland_Tileset_32x32.png"
+        objectmap = ObjectMap(objectset_path, object_data)
+
+        objectmap.mess_generation([
+            GROUND_CLEAN, GROUND_FLAT, DIRTY_FILL, DIRTY_MESS, SAND_FILL
+        ], PROPS["wood"], 0.003, self.tilemap)
+
+        objectmap.mess_generation([
+                    GROUND_CLEAN, GROUND_FLAT, DIRTY_FILL, DIRTY_MESS, SAND_FILL
+                ], PROPS["broken_sign"], 0.002, self.tilemap)
+
+        return objectmap
 
     def run(self):
 
         while self.running:
-            self.handle_events()
-            self.update()
-            self.draw()
+            dt = self.clock.tick(FPS) / 1000
 
-            self.clock.tick(FPS)
+            self.handle_events()
+            self.update(dt)
+            self.draw()
 
         pygame.quit()
         sys.exit()
@@ -55,13 +83,16 @@ class Game:
             if event.type == pygame.QUIT:
                 self.running = False
 
-    def update(self):
-        pass
+    def update(self, dt):
+        self.player.update(dt)
+        self.camera.update(self.player.pos)
 
     def draw(self):
 
         self.screen.fill(BLACK)
-        self.tilemap.draw(self.screen)
+        self.tilemap.draw(self.screen, self.camera)
+        self.objectmap.draw(self.screen, self.camera)
+        self.player.draw(self.screen, self.camera)
         pygame.display.flip()
 
 if __name__ == "__main__":
