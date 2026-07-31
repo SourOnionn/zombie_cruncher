@@ -3,11 +3,10 @@ import random
 
 from settings import TILE_SIZE, WORLD_WIDTH, WORLD_HEIGHT
 
-class TileMap:
+class BaseMap:
     def __init__(self, tileset_path, map_data):
-
         self.tile_size = TILE_SIZE
-
+        
         self.tileset = pygame.image.load(tileset_path).convert_alpha()
         self.map_data = map_data
 
@@ -35,6 +34,29 @@ class TileMap:
                 tiles[(col, row)] = tile_surface
 
         return tiles
+
+    def draw(self, surface, camera):
+        start_col, start_row, end_col, end_row = camera.get_visible_tile_range(self.tile_size)
+
+        start_col = max(0, start_col)
+        start_row = max(0, start_row)
+        end_col = min(len(self.map_data[0]), end_col)
+        end_row = min(len(self.map_data), end_row)
+
+        for row_index in range(start_row, end_row):
+            for col_index in range(start_col, end_col):
+                object_id = self.map_data[row_index][col_index]
+                if object_id is None:
+                    continue
+
+                object_image = self.tiles.get(object_id)
+                if object_image is not None:
+                    world_pos = pygame.Vector2(col_index * self.tile_size, row_index * self.tile_size)
+                    surface.blit(object_image, camera.apply(world_pos))
+
+class TileMap(BaseMap):
+    def __init__(self, tileset_path, map_data):
+        super().__init__(tileset_path, map_data)
 
     def fill_area(self, top, left, width, height, tile_options):
 
@@ -93,15 +115,17 @@ class TileMap:
         for _ in range(steps):
             self.map_data[row][col] = random.choice(tile_options)
 
-            direction = random.choice([
+            direction = [
                 (1, 0),
                 (-1, 0),
                 (0, 1),
                 (0, -1)
-            ])
+            ]
 
-            col += direction[0]
-            row += direction[1]
+            dx, dy = random.choice(direction)
+
+            col += dx
+            row += dy
 
             row = max(0, min(row, len(self.map_data) - 1))
             col = max(0, min(col, len(self.map_data[0]) - 1))
@@ -143,60 +167,13 @@ class TileMap:
                 if tile_key in patch_set:
                     self.map_data[row][col] = patch_set[tile_key]
 
-    def draw(self, surface, camera):
-        start_col, start_row, end_col, end_row = camera.get_visible_tile_range(self.tile_size)
-
-        start_col = max(0, start_col)
-        start_row = max(0, start_row)
-        end_col = min(len(self.map_data[0]), end_col)
-        end_row = min(len(self.map_data), end_row)
-
-        for row_index in range(start_row, end_row):
-            for col_index in range(start_col, end_col):
-                tile_id = self.map_data[row_index][col_index]
-                if tile_id is None:
-                    continue
-
-                tile_image = self.tiles.get(tile_id)
-                if tile_image is not None:
-                   world_pos = pygame.Vector2(col_index * self.tile_size, row_index * self.tile_size)
-                   surface.blit(tile_image, camera.apply(world_pos))
-
-class ObjectMap:
+class ObjectMap(BaseMap):
     def __init__(self, tileset_path, map_data):
-        self.tile_size = TILE_SIZE
-        
-        self.tileset = pygame.image.load(tileset_path).convert_alpha()
-        self.map_data = map_data
-
-        self.tiles = self._slice_tileset()
-
-    def _slice_tileset(self):
-
-        tiles = {}
-        sheet_width, sheet_height = self.tileset.get_size()
-        cols = sheet_width // self.tile_size
-        rows = sheet_height // self.tile_size
-
-        for row in range(rows):
-            for col in range(cols):
-
-                tile_surface = pygame.Surface(
-                    (self.tile_size, self.tile_size), pygame.SRCALPHA
-                )
-
-                source_x = col * self.tile_size
-                source_y = row * self.tile_size
-                source_rect = pygame.Rect(source_x, source_y, self.tile_size, self.tile_size)
-
-                tile_surface.blit(self.tileset, (0,0), source_rect)
-                tiles[(col, row)] = tile_surface
-
-        return tiles
+        super().__init__(tileset_path, map_data)
 
     def mess_generation(self, tiles_to_replace, object_to_place, mess_chance, tiles_map):
 
-        sheet_width, sheet_height = WORLD_WIDTH, WORLD_HEIGHT
+        sheet_width, sheet_height = self.tileset.get_size()
         cols = sheet_width // self.tile_size
         rows = sheet_height // self.tile_size
 
@@ -209,22 +186,3 @@ class ObjectMap:
                     if tile in tile_types:
                         if random.random() < mess_chance:
                             self.map_data[row][col] = object_to_place
-
-    def draw(self, surface, camera):
-            start_col, start_row, end_col, end_row = camera.get_visible_tile_range(self.tile_size)
-    
-            start_col = max(0, start_col)
-            start_row = max(0, start_row)
-            end_col = min(len(self.map_data[0]), end_col)
-            end_row = min(len(self.map_data), end_row)
-    
-            for row_index in range(start_row, end_row):
-                for col_index in range(start_col, end_col):
-                    object_id = self.map_data[row_index][col_index]
-                    if object_id is None:
-                        continue
-    
-                    object_image = self.tiles.get(object_id)
-                    if object_image is not None:
-                        world_pos = pygame.Vector2(col_index * self.tile_size, row_index * self.tile_size)
-                        surface.blit(object_image, camera.apply(world_pos))

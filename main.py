@@ -7,6 +7,7 @@ from tiles_config import GROUND_CLEAN, GROUND_FLAT, DIRTY_FILL, SAND_FILL, PROPS
 from map import TileMap, ObjectMap
 from player import Player
 from camera import Camera
+from zombie import Zombie
 
 class Game:
     def __init__(self):
@@ -22,6 +23,36 @@ class Game:
         self.objectmap = self._create_test_object_map()
         self.player = Player(WORLD_WIDTH // 2, WORLD_HEIGHT // 2)
         self.camera = Camera()
+        self.zombies = pygame.sprite.Group()
+
+        for zombie in self._create_test_zombies():
+            self.zombies.add(zombie)
+
+    def handle_collisions(self):
+
+        hits = pygame.sprite.groupcollide(self.player.weapon.bullets, self.zombies, False, False)
+
+        for bullet, hit_zombies in hits.items():
+            for zombie in hit_zombies:
+                if bullet.penetration <= 0:
+                    break
+                zombie.take_damage(bullet.damage)
+                bullet.penetration -= 1
+            if bullet.penetration <= 0:
+                bullet.kill()
+
+        colliding_zombie = pygame.sprite.spritecollideany(self.player, self.zombies)
+        if colliding_zombie is not None:
+            self.player.take_damage(colliding_zombie.damage)
+            # kill player if hp <= 0
+
+    def _create_test_zombies(self):
+        zombies = []
+        for _ in range(8):
+            x = random.randint(0, WORLD_WIDTH)
+            y = random.randint(0, WORLD_HEIGHT)
+            zombies.append(Zombie(x, y))
+        return zombies
 
     def _create_test_map(self):
         cols = WORLD_COLS
@@ -84,14 +115,24 @@ class Game:
                 self.running = False
 
     def update(self, dt):
-        self.player.update(dt)
+        mouse_screen_pos = pygame.Vector2(pygame.mouse.get_pos())
+        world_mouse_pos = mouse_screen_pos + self.camera.offset
+        self.player.update(dt, world_mouse_pos)
         self.camera.update(self.player.pos)
+
+        self.zombies.update(dt, self.player.pos)
+
+        self.handle_collisions()
 
     def draw(self):
 
         self.screen.fill(BLACK)
         self.tilemap.draw(self.screen, self.camera)
         self.objectmap.draw(self.screen, self.camera)
+
+        for zombie in self.zombies:
+            zombie.draw(self.screen, self.camera)
+
         self.player.draw(self.screen, self.camera)
         pygame.display.flip()
 
