@@ -2,31 +2,59 @@ import pygame
 import sys
 import random
 
-from settings import SCREEN_WIDTH, SCREEN_HEIGHT, FPS, BLACK, TILE_SIZE, TILESHEETS_DIR, WORLD_COLS, WORLD_ROWS, WORLD_WIDTH, WORLD_HEIGHT
+from settings import SCREEN_WIDTH, SCREEN_HEIGHT, FPS, BLACK, TILE_SIZE, TILESHEETS_DIR, WORLD_COLS, WORLD_ROWS, WORLD_WIDTH, WORLD_HEIGHT, WEAPONS_CONFIG_PATH, FONTS_DIR, WHITE, ITEM_AND_BULLETS_DIR
 from tiles_config import GROUND_CLEAN, GROUND_FLAT, DIRTY_FILL, SAND_FILL, PROPS, DIRTY_MESS
 from map import TileMap, ObjectMap
 from player import Player
 from camera import Camera
 from zombie import Zombie
+from ui import Bar, StatsPanel, AmmoDisplay, health_color, stamina_color
+from wave_manager import WaveManager
+from data_loader import load_json
+from level_up_menu import LevelUpMenu
+from upgrades import get_random_upgrades
+from weapon_select_menu import WeaponSelectMenu
+from main_menu import MainMenu
 
 class Game:
     def __init__(self):
-
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         pygame.display.set_caption("Zombie Cruncher")
-
         self.clock = pygame.time.Clock()
-
         self.running = True
 
+        self.weapon_data = load_json(WEAPONS_CONFIG_PATH)
+
+        self.game_state = "main_menu"
+        self.main_menu = MainMenu()
+        self.weapon_select_menu = WeaponSelectMenu(self.weapon_data)
+        self.level_up_menu = LevelUpMenu()
+        self.current_upgrades = []
+
+    def _start_new_game(self, weapon_key):
         self.tilemap = self._create_test_map()
         self.objectmap = self._create_test_object_map()
-        self.player = Player(WORLD_WIDTH // 2, WORLD_HEIGHT // 2)
-        self.camera = Camera()
-        self.zombies = pygame.sprite.Group()
 
-        for zombie in self._create_test_zombies():
-            self.zombies.add(zombie)
+        self.player = Player(WORLD_WIDTH // 2, WORLD_HEIGHT // 2, self.weapon_data, weapon_key)
+        self.camera = Camera()
+
+        self.zombies = pygame.sprite.Group()
+        self.wave_manager = WaveManager(self.zombies)
+
+        self.player_healthbar = Bar(x=20, y= 20, width=250, height=30, max_value=self.player.max_hp, get_color=health_color)
+        self.player_staminabar = Bar(x=20, y= 54, width=250, height=16, max_value=self.player.max_stamina, get_color=stamina_color, show_text=False)
+
+        self.player_stats_panel = StatsPanel(20, SCREEN_HEIGHT // 2 - 90, 220)
+        weapon_stats_panel_y = SCREEN_HEIGHT // 2 - 90 + self.player_stats_panel.get_height(7) + 15
+        self.weapon_stats_panel = StatsPanel(20, weapon_stats_panel_y, 220)
+
+        self.hud_font = pygame.font.Font(f"{FONTS_DIR}/PixelifySans-Regular.ttf", 15)
+        self.xp_bar = Bar(SCREEN_WIDTH - 270, SCREEN_HEIGHT // 2 - 15, 250, 28, self.player.xp_to_next_level,
+                            get_color=lambda ratio: (100, 100, 255), show_text=False)
+
+        self.ammo_display = AmmoDisplay(ITEM_AND_BULLETS_DIR)
+
+        self.game_state = "playing"
 
     def handle_collisions(self):
 
@@ -34,25 +62,24 @@ class Game:
 
         for bullet, hit_zombies in hits.items():
             for zombie in hit_zombies:
+                if zombie.is_dying:
+                    continue
                 if bullet.penetration <= 0:
                     break
                 zombie.take_damage(bullet.damage)
                 bullet.penetration -= 1
+
+                if zombie.is_dying:
+                    self.player.zombies_killed += 1
+                    self.player.money += 5
+                    self.player.gain_xp(zombie.xp_value)
+
             if bullet.penetration <= 0:
                 bullet.kill()
 
         colliding_zombie = pygame.sprite.spritecollideany(self.player, self.zombies)
-        if colliding_zombie is not None:
+        if colliding_zombie is not None and not colliding_zombie.is_dying:
             self.player.take_damage(colliding_zombie.damage)
-            # kill player if hp <= 0
-
-    def _create_test_zombies(self):
-        zombies = []
-        for _ in range(8):
-            x = random.randint(0, WORLD_WIDTH)
-            y = random.randint(0, WORLD_HEIGHT)
-            zombies.append(Zombie(x, y))
-        return zombies
 
     def _create_test_map(self):
         cols = WORLD_COLS
@@ -97,10 +124,8 @@ class Game:
         return objectmap
 
     def run(self):
-
         while self.running:
             dt = self.clock.tick(FPS) / 1000
-
             self.handle_events()
             self.update(dt)
             self.draw()
@@ -109,31 +134,108 @@ class Game:
         sys.exit()
 
     def handle_events(self):
-
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
 
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if self.game_state == "main_menu":
+                    action = self.main_menu.get_clicked_action(event.pos)
+                    if action == "start":
+                        self.game_state = "weapon_select"
+                    elif action == "quit":
+                        self.running = False
+
+                elif self.game_state == "weapon_select":
+                    weapon_key = self.weapon_select_menu.get_selected_weapon_key(event.pos)
+                    if weapon_key is not None:
+                        self._start_new_game(weapon_key)
+                
+                elif self.game_state == "level_up":
+                    selected = self.level_up_menu.get_selected_index(event.pos)
+                    if selected is not None:
+                        self.current_upgrades[selected]["apply"](self.player)
+                        self.game_state = "playing"
+
+
     def update(self, dt):
+        if self.game_state != "playing":
+            return
+        
         mouse_screen_pos = pygame.Vector2(pygame.mouse.get_pos())
         world_mouse_pos = mouse_screen_pos + self.camera.offset
+
         self.player.update(dt, world_mouse_pos)
         self.camera.update(self.player.pos)
 
-        self.zombies.update(dt, self.player.pos)
+        self.wave_manager.update(dt, self.player.pos)
+        self.zombies.update(dt, self.player.pos, self.zombies)
 
         self.handle_collisions()
 
+        if self.player.pending_level_up:
+            self.player.pending_level_up = False
+            self.current_upgrades = get_random_upgrades(3)
+            self.game_state = "level_up"
+
     def draw(self):
+        if self.game_state == "main_menu":
+            self.main_menu.draw(self.screen)
 
-        self.screen.fill(BLACK)
-        self.tilemap.draw(self.screen, self.camera)
-        self.objectmap.draw(self.screen, self.camera)
+        elif self.game_state == "weapon_select":
+            self.weapon_select_menu.draw(self.screen)
 
-        for zombie in self.zombies:
-            zombie.draw(self.screen, self.camera)
+        elif self.game_state in ("playing", "level_up"):
 
-        self.player.draw(self.screen, self.camera)
+
+            self.screen.fill(BLACK)
+            self.tilemap.draw(self.screen, self.camera)
+            self.objectmap.draw(self.screen, self.camera)
+
+            for zombie in self.zombies:
+                zombie.draw(self.screen, self.camera)
+
+            self.player.draw(self.screen, self.camera)
+            self.player_healthbar.max_value = self.player.max_hp
+            self.player_healthbar.draw(self.screen, self.player.hp)
+            self.player_staminabar.draw(self.screen, self.player.stamina)
+
+            self.xp_bar.max_value = self.player.xp_to_next_level
+            self.xp_bar.draw(self.screen, self.player.xp)
+            level_label = self.hud_font.render(f"LEVEL {self.player.level}", True, WHITE)
+            surface_rect = level_label.get_rect(center=(self.xp_bar.rect.centerx, self.xp_bar.rect.y - 14))
+            self.screen.blit(level_label, surface_rect)
+
+            self.player_stats_panel.draw(self.screen, [
+                f"Level: {self.player.level}",
+                f"Zombies killed: {self.player.zombies_killed}",
+                f"survived waves: {max(0, self.wave_manager.wave_number - 1)}",
+                f"Money: {self.player.money}",
+                f"Speed: {int(self.player.speed)}",
+                f"HP regen: {self.player.hp_regen_rate}/s",
+                f"XP multiplier: {self.player.xp_multiplier}x",
+            ])
+
+            weapon = self.player.weapon
+
+            #ammo_text = "RELOADING..." if weapon.is_reloading else f"Magazine: {weapon.ammo} / {weapon.magazine_size}"
+
+            self.ammo_display.draw(self.screen, weapon.get_display_ammo(), weapon.magazine_size)
+
+            self.weapon_stats_panel.draw(self.screen, [
+                weapon.name,
+                #ammo_text,
+                f"Damaga: {weapon.damage}",
+                f"Rire rate: {1 / weapon.cooldown:.1f}/s",
+                f"Range: {weapon.range}",
+                f"Penetration: {weapon.penetration}",
+                f"Crit chance: {int(weapon.crit_chance * 100)}%",
+                f"Crit multiplier: {weapon.crit_multiplier}x",
+            ])
+
+            if self.game_state == "level_up":
+                self.level_up_menu.draw(self.screen, self.current_upgrades)
+
         pygame.display.flip()
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 import pygame
 
 class Animation:
-    def __init__(self, sheet_path, frame_width, frame_height, frame_duration=0.1, scale=1):
+    def __init__(self, sheet_path, frame_width, frame_height, frame_duration=0.1, scale=1, loop=True):
         sheet = pygame.image.load(sheet_path).convert_alpha()
         sheet_width, sheet_height = sheet.get_size()
 
@@ -26,14 +26,25 @@ class Animation:
 
         self.frame_duration = frame_duration
         self.current_frame = 0
-        self.timer = 0
+        self.timer = 0.0
+
+        self.loop = loop
+        self.finished = False
 
     def update(self, dt):
+        if self.finished:
+            return
 
         self.timer += dt
         if self.timer >= self.frame_duration:
             self.timer = 0.0
-            self.current_frame = (self.current_frame + 1) % len(self.frames)
+
+            if self.current_frame + 1 < len(self.frames):
+                self.current_frame += 1
+            elif self.loop:
+                self.current_frame = 0
+            else:
+                self.finished = True
 
     def get_current_frame(self):
         return self.frames[self.current_frame]
@@ -41,3 +52,4 @@ class Animation:
     def reset(self):
         self.current_frame = 0
         self.timer = 0.0
+        self.finished = False

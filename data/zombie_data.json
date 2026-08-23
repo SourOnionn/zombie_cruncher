@@ -1,0 +1,37 @@
+{
+    "zombie1": {
+        "speed": 80,
+        "hp": 30,
+        "damage": 10,
+        "xp_value": 10,
+        "detection_range": 4000,
+        "stop_distance": 16
+    },
+
+    "zombie2": {
+        "speed": 95,
+        "hp": 55,
+        "damage": 16,
+        "xp_value": 20,
+        "detection_range": 4500,
+        "stop_distance": 18
+    },
+
+    "zombie3": {
+        "speed": 115,
+        "hp": 100,
+        "damage": 28,
+        "xp_value": 45,
+        "detection_range": 5000,
+        "stop_distance": 20
+    },
+
+    "zombie4": {
+        "speed": 140,
+        "hp": 180,
+        "damage": 45,
+        "xp_value": 100,
+        "detection_range": 6000,
+        "stop_distance": 24
+    }
+}
