@@ -15,12 +15,14 @@ from level_up_menu import LevelUpMenu
 from upgrades import get_random_upgrades
 from weapon_select_menu import WeaponSelectMenu
 from main_menu import MainMenu
+from pause_menu import PauseMenu
+from game_over_screen import GameOverScreen
 
 class Game:
     def __init__(self):
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         pygame.display.set_caption("Zombie Cruncher")
-        self.clock = pygame.time.Clock()
+        self.clock = pygame.time.Clock() 
         self.running = True
 
         self.weapon_data = load_json(WEAPONS_CONFIG_PATH)
@@ -30,8 +32,20 @@ class Game:
         self.weapon_select_menu = WeaponSelectMenu(self.weapon_data)
         self.level_up_menu = LevelUpMenu()
         self.current_upgrades = []
+        self.pause_menu = PauseMenu()
+        self.current_weapon_key = None
+        self.game_over_screen = GameOverScreen()
+
+    def format_time(self, seconds):
+        minutes = int(seconds) // 60
+        secs = int(seconds) % 60
+        return f"{minutes:02d}:{secs:02d}"
 
     def _start_new_game(self, weapon_key):
+        self.current_weapon_key = weapon_key
+
+        self.survival_time = 0.0
+
         self.tilemap = self._create_test_map()
         self.objectmap = self._create_test_object_map()
 
@@ -157,10 +171,37 @@ class Game:
                         self.current_upgrades[selected]["apply"](self.player)
                         self.game_state = "playing"
 
+                elif self.game_state == "pause":
+                    action = self.pause_menu.get_selected_action(event.pos)
+                    if action is not None:
+                        if action == "restart":
+                            self._start_new_game(self.current_weapon_key)
+                            return
+                        elif action == "quit":
+                            self.running = False
+                        self.game_state = action
+
+                elif self.game_state == "game_over":
+                    action = self.game_over_screen.get_selected_action(event.pos)
+                    if action is not None:
+                        if action == "restart":
+                            self._start_new_game(self.current_weapon_key)
+                            return
+                        self.game_state = action
+
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    if self.game_state == "playing":
+                        self.game_state = "pause"
+                    elif self.game_state == "pause":
+                        self.game_state = "playing"
+
 
     def update(self, dt):
         if self.game_state != "playing":
             return
+
+        self.survival_time += dt
         
         mouse_screen_pos = pygame.Vector2(pygame.mouse.get_pos())
         world_mouse_pos = mouse_screen_pos + self.camera.offset
@@ -178,6 +219,9 @@ class Game:
             self.current_upgrades = get_random_upgrades(3)
             self.game_state = "level_up"
 
+        if self.player.is_dead:
+            self.game_state = "game_over"
+
     def draw(self):
         if self.game_state == "main_menu":
             self.main_menu.draw(self.screen)
@@ -185,9 +229,7 @@ class Game:
         elif self.game_state == "weapon_select":
             self.weapon_select_menu.draw(self.screen)
 
-        elif self.game_state in ("playing", "level_up"):
-
-
+        elif self.game_state in ("playing", "level_up", "pause", "game_over"):
             self.screen.fill(BLACK)
             self.tilemap.draw(self.screen, self.camera)
             self.objectmap.draw(self.screen, self.camera)
@@ -235,6 +277,19 @@ class Game:
 
             if self.game_state == "level_up":
                 self.level_up_menu.draw(self.screen, self.current_upgrades)
+
+            if self.game_state == "pause":
+                self.pause_menu.draw(self.screen)
+
+            if self.game_state == "game_over":
+                stats = {
+                    "wave": max(0, self.wave_manager.wave_number - 1),
+                    "time": self.format_time(self.survival_time),
+                    "kills": self.player.zombies_killed,
+                    "money": self.player.money,
+                    "level": self.player.level
+                }
+                self.game_over_screen.draw(self.screen, stats)
 
         pygame.display.flip()
 

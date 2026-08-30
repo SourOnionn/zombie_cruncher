@@ -44,7 +44,7 @@ class Weapon:
         self.bullet_speed = stats["bullet_speed"]
         self.projectile_count = stats["projectile_count"]
 
-        self.timer = self.cooldown
+        self.timer = 0.0
         self.timer_between = 0
 
         self.bullets_left = 0
@@ -172,7 +172,19 @@ class Rifle(Weapon):
             scale=1.5
         )
 
+class Shotgun(Weapon):
+    def __init__(self, stats):
+        super().__init__(
+            sprite_path=f"{SPRITES_DIR}/Weapons sprites (32x32).png",
+            animation_path=f"{ANIMATIONS_DIR}/Weaonns_Sprites_32x32/Pump_Shoot.png",
+            stats=stats["shotgun"],
+            frame_index=3,
+            frame_row=0,
+            scale=1.5
+        )
+
 WEAPON_CLASSES = {
     "pistol": Pistol,
-    "rifle": Rifle
+    "rifle": Rifle,
+    "shotgun": Shotgun
 }

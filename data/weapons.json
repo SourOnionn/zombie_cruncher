@@ -25,5 +25,19 @@
         "reload_time": 2.5,
         "bullet_speed": 850,
         "projectile_count": 1
+    },
+
+    "shotgun": {
+        "name": "Shotgun",
+        "damage": 28,
+        "fire_rate": 0.4,
+        "range": 750,
+        "penetration": 1,
+        "crit_chance": 0.10,
+        "crit_multiplier": 2.0,
+        "magazine_size": 5,
+        "reload_time": 2,
+        "bullet_speed": 950,
+        "projectile_count": 1
     }
 }

@@ -6,6 +6,7 @@ pygame.init()
 SCREEN_WIDTH = 1280
 SCREEN_HEIGHT = 720
 FPS = 60
+AVAILABLE_RESOLUTIONS = [(1280, 720), (1600, 900), (1920, 1080)]
 
 # Tile
 TILE_SIZE = 32
@@ -25,6 +26,7 @@ WEAPONS_CONFIG_PATH = f"{DATA_DIR}/weapons.json"
 FONTS_DIR = f"{ASSETS_DIR}/font"
 REGULAR_PIXEL_FONT = f"{FONTS_DIR}/PixelifySans-Regular.ttf"
 BOLD_PIXEL_FONT = f"{FONTS_DIR}/PixelifySans-Bold.ttf"
+SETTINGS_PATH = f"{DATA_DIR}/settings.json"
 
 # Colors
 BLACK = (0,0,0)
