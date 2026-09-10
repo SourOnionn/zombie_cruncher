@@ -1,5 +1,7 @@
 import pygame
 import math
+import random
+
 from bullet import Bullet
 from settings import ITEM_AND_BULLETS_DIR, TILE_SIZE, SPRITES_DIR, ANIMATIONS_DIR
 from animation import Animation
@@ -54,33 +56,6 @@ class Weapon:
         self.is_reloading = False
         self.reload_timer = 0.0
 
-    def shoot(self):
-        if self.is_reloading:
-            return
-
-        if self.ammo <= 0:
-            self.start_reload()
-            return
-        
-        if self.timer >= self.cooldown:
-            self.ammo -= 1
-            self.bullets_left += self.projectile_count
-            self.timer = 0.0
-
-            if self.state != "shoot":
-                self.state = "shoot"
-                self.animations["shoot"].reset()
-
-    def _fire_bullets(self):
-        bullet = Bullet(ITEM_AND_BULLETS_DIR,
-                        (16, 16), 3, 5,
-                        self.direction, self.player_pos,
-                        damage=self.damage,
-                        penetration=self.penetration,
-                        speed=self.bullet_speed,
-                        max_range=self.range)
-        self.bullets.add(bullet)
-
     def get_display_ammo(self):
         if not self.is_reloading:
             return self.ammo
@@ -121,15 +96,6 @@ class Weapon:
             self.animations["shoot"].update(dt)
             if self.animations[self.state].finished:
                 self.state = "sprite"
-        
-        if self.bullets_left > 0:
-            self.timer_between -= dt
-        
-        if self.timer_between < 0:
-            self.timer_between = self.cooldown / (self.projectile_count + 1)
-            self.bullets_left -= 1
-
-            self._fire_bullets()
 
     def draw(self, surface, camera, player_pos):
         if self.state == "sprite":
@@ -161,6 +127,61 @@ class Pistol(Weapon):
             scale=2
         )
 
+        self.upgrades_cap = {
+            "fire rate": 1,
+            "damage": 1,
+            "critical chance": 1,
+            "projectile count": 1,
+            "penetration": 1
+        }
+
+        self.upgrades_count = {
+            "fire rate": 0,
+            "damage": 0,
+            "critical chance": 0,
+            "projectile count": 0,
+            "penetration": 0
+        }
+
+    def shoot(self):
+        if self.is_reloading:
+            return
+
+        if self.ammo <= 0:
+            self.start_reload()
+            return
+        
+        if self.timer >= self.cooldown:
+            self.ammo -= 1
+            self.bullets_left += self.projectile_count
+            self.timer = 0.0
+
+            if self.state != "shoot":
+                self.state = "shoot"
+                self.animations["shoot"].reset()
+
+    def _fire_bullets(self):
+        bullet = Bullet(ITEM_AND_BULLETS_DIR,
+                        (16, 16), 3, 5,
+                        self.direction, self.player_pos,
+                        damage=self.damage,
+                        penetration=self.penetration,
+                        speed=self.bullet_speed,
+                        max_range=self.range)
+        self.bullets.add(bullet)
+
+    def update(self, player_pos, mouse_pos, dt):
+        super().update(player_pos, mouse_pos, dt)
+
+        if self.bullets_left > 0:
+            self.timer_between -= dt
+        
+        if self.timer_between < 0:
+            self.timer_between = self.cooldown / (self.projectile_count + 1)
+            self.bullets_left -= 1
+
+            self._fire_bullets()
+
 class Rifle(Weapon):
     def __init__(self, stats):
         super().__init__(
@@ -172,6 +193,61 @@ class Rifle(Weapon):
             scale=1.5
         )
 
+        self.upgrades_cap = {
+            "fire rate": 10,
+            "damage": 10,
+            "critical chance": 10,
+            "projectile count": 4,
+            "penetration": 3
+        }
+
+        self.upgrades_count = {
+            "fire rate": 0,
+            "damage": 0,
+            "critical chance": 0,
+            "projectile count": 0,
+            "penetration": 0
+        }
+
+    def shoot(self):
+        if self.is_reloading:
+            return
+
+        if self.ammo <= 0:
+            self.start_reload()
+            return
+        
+        if self.timer >= self.cooldown:
+            self.ammo -= 1
+            self.bullets_left += self.projectile_count
+            self.timer = 0.0
+
+            if self.state != "shoot":
+                self.state = "shoot"
+                self.animations["shoot"].reset()
+
+    def _fire_bullets(self):
+        bullet = Bullet(ITEM_AND_BULLETS_DIR,
+                        (16, 16), 3, 5,
+                        self.direction, self.player_pos,
+                        damage=self.damage,
+                        penetration=self.penetration,
+                        speed=self.bullet_speed,
+                        max_range=self.range)
+        self.bullets.add(bullet)
+
+    def update(self,  player_pos, mouse_pos, dt):
+        super().update(player_pos, mouse_pos, dt)
+
+        if self.bullets_left > 0:
+            self.timer_between -= dt
+        
+        if self.timer_between < 0:
+            self.timer_between = self.cooldown / (self.projectile_count + 1)
+            self.bullets_left -= 1
+
+            self._fire_bullets()
+
 class Shotgun(Weapon):
     def __init__(self, stats):
         super().__init__(
@@ -182,6 +258,53 @@ class Shotgun(Weapon):
             frame_row=0,
             scale=1.5
         )
+
+        self.upgrades_cap = {
+            "fire rate": 10,
+            "damage": 10,
+            "critical chance": 10,
+            "projectile count": 4,
+            "penetration": 3
+        }
+
+        self.upgrades_count = {
+            "fire rate": 0,
+            "damage": 0,
+            "critical chance": 0,
+            "projectile count": 0,
+            "penetration": 0
+        }
+
+    def shoot(self):
+        if self.is_reloading:
+            return
+
+        if self.ammo <= 0:
+            self.start_reload()
+            return
+        
+        if self.timer >= self.cooldown:
+            self.ammo -= 1
+            self.timer = 0.0
+
+            for _ in range(self.projectile_count):
+                angle = random.uniform(-35, 35)
+                direction = self.direction.rotate(angle)
+                self._fire_bullets(direction)
+
+            if self.state != "shoot":
+                self.state = "shoot"
+                self.animations["shoot"].reset()
+
+    def _fire_bullets(self, direction):
+        bullet = Bullet(ITEM_AND_BULLETS_DIR,
+                        (16, 16), 3, 5,
+                        direction, self.player_pos,
+                        damage=self.damage,
+                        penetration=self.penetration,
+                        speed=self.bullet_speed,
+                        max_range=self.range)
+        self.bullets.add(bullet)
 
 WEAPON_CLASSES = {
     "pistol": Pistol,

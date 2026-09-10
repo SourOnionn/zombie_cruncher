@@ -9,7 +9,7 @@
         "crit_multiplier": 2.0,
         "magazine_size": 12,
         "reload_time": 1.2,
-        "bullet_speed": 600,
+        "bullet_speed": 450,
         "projectile_count": 1
     },
 
@@ -23,7 +23,7 @@
         "crit_multiplier": 2.0,
         "magazine_size": 30,
         "reload_time": 2.5,
-        "bullet_speed": 850,
+        "bullet_speed": 700,
         "projectile_count": 1
     },
 
@@ -31,13 +31,13 @@
         "name": "Shotgun",
         "damage": 28,
         "fire_rate": 0.4,
-        "range": 750,
+        "range": 120,
         "penetration": 1,
         "crit_chance": 0.10,
         "crit_multiplier": 2.0,
         "magazine_size": 5,
         "reload_time": 2,
-        "bullet_speed": 950,
-        "projectile_count": 1
+        "bullet_speed": 800,
+        "projectile_count": 4
     }
 }

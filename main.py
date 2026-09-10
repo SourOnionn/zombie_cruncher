@@ -216,8 +216,9 @@ class Game:
 
         if self.player.pending_level_up:
             self.player.pending_level_up = False
-            self.current_upgrades = get_random_upgrades(3)
+            self.current_upgrades = get_random_upgrades(self.player, 3)
             self.game_state = "level_up"
+            print(self.player.weapon.upgrades_count, self.player.upgrades_count)
 
         if self.player.is_dead:
             self.game_state = "game_over"

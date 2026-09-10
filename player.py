@@ -36,6 +36,22 @@ class Player(pygame.sprite.Sprite):
         self.zombies_killed = 0
         self.xp_multiplier = 1.0
 
+        self.upgrades_cap = {
+            "hp": None,
+            "movement speed": 10,
+            "armor": 1,
+            "xp": 1,
+            "money": 1
+        }
+
+        self.upgrades_count = {
+            "hp": 0,
+            "movement speed": 0,
+            "armor": 0,
+            "xp": 0,
+            "money": 0
+        }
+
         self.invulnerable_duration = 1.0
         self.invulnerable_timer = 0.0
 
